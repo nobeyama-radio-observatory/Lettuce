@@ -1,0 +1,121 @@
+{
+  "source": {
+    "checked": "2026-12-11",
+    "note": "公開資料に文字で書かれている値だけを写した。書かれていない値は null。能率とビームの幅は、装置情報のページでは画像の中にしかなく、読み取っていない。値ごとの出典は各受信機の sources にある"
+  },
+  "receivers": [
+    {
+      "id": "rx-h22",
+      "name": "H22",
+      "offered": "提供",
+      "rfGHz": [20, 25],
+      "beams": 1,
+      "beamSeparationArcsec": null,
+      "polarizations": ["RHCP", "LHCP"],
+      "sideband": "USB",
+      "ifGHz": [5, 7],
+      "tsysTypicalK": 100,
+      "hpbwArcsec": 72,
+      "rotationRangeDeg": null,
+      "sources": {
+        "rfGHz、beams、polarizations、sideband、ifGHz、tsysTypicalK": "https://www.nro.nao.ac.jp/projects/h22/",
+        "hpbwArcsec": "https://www.nro.nao.ac.jp/projects/45m/datasheets/ （脚注に「∼72 arcsec」。周波数は書かれていない）",
+        "offered": "nro-45m-receivers の台帳の rx-h22"
+      }
+    },
+    {
+      "id": "rx-h40",
+      "name": "H40",
+      "offered": "提供",
+      "rfGHz": [42.5, 44.5],
+      "beams": 1,
+      "beamSeparationArcsec": null,
+      "polarizations": ["LHCP"],
+      "sideband": "USB",
+      "ifGHz": [5, 7],
+      "tsysTypicalK": 150,
+      "hpbwArcsec": null,
+      "rotationRangeDeg": null,
+      "sources": {
+        "rfGHz、beams、polarizations、sideband、ifGHz、tsysTypicalK": "https://www.nro.nao.ac.jp/projects/h40/",
+        "offered": "nro-45m-receivers の台帳の rx-h40"
+      }
+    },
+    {
+      "id": "rx-z45",
+      "name": "Z45",
+      "offered": "提供",
+      "rfGHz": [42, 46],
+      "beams": 1,
+      "beamSeparationArcsec": null,
+      "polarizations": ["H", "V"],
+      "sideband": "USB",
+      "ifGHz": [4, 8],
+      "tsysTypicalK": 100,
+      "hpbwArcsec": null,
+      "rotationRangeDeg": null,
+      "sources": {
+        "rfGHz、beams、polarizations、sideband、ifGHz、tsysTypicalK": "https://www.nro.nao.ac.jp/projects/z45/",
+        "offered": "nro-45m-receivers の台帳の rx-z45"
+      }
+    },
+    {
+      "id": "rx-forest",
+      "name": "FOREST",
+      "offered": "提供",
+      "rfGHz": [80, 116],
+      "beams": 4,
+      "beamSeparationArcsec": 50,
+      "polarizations": ["H", "V"],
+      "sideband": "2SB",
+      "ifGHz": [4, 11],
+      "tsysTypicalK": 150,
+      "hpbwArcsec": null,
+      "rotationRangeDeg": [-100, 100],
+      "sources": {
+        "rfGHz、beams、beamSeparationArcsec、polarizations、sideband、ifGHz": "https://www.nro.nao.ac.jp/projects/forest/",
+        "tsysTypicalK": "https://www.nro.nao.ac.jp/projects/forest/ （150 K は 80〜110 GHz の値。72 GHz と 115 GHz では 300 K）",
+        "rotationRangeDeg": "https://www.nro.nao.ac.jp/projects/45m/observations/manuals-2/ （2017〜2018年の期の時点の記載）",
+        "offered": "nro-45m-receivers の台帳の rx-forest"
+      },
+      "note": "72 GHz 帯も使えるが、最適なチューニングのパラメータは探しきれていない（装置情報のページ）。Time Estimator と入力の確かめは、FOREST の周波数を 80〜116 GHz に限る"
+    },
+    {
+      "id": "rx-hinotori-tz",
+      "name": "HINOTORI-TZ",
+      "offered": "リスクシェアで提供",
+      "rfGHz": null,
+      "beams": null,
+      "beamSeparationArcsec": null,
+      "polarizations": null,
+      "sideband": null,
+      "ifGHz": null,
+      "tsysTypicalK": null,
+      "hpbwArcsec": null,
+      "rotationRangeDeg": null,
+      "sources": {
+        "offered": "https://www.nro.nao.ac.jp/projects/45m/datasheets/ 、nro-45m-receivers の台帳の rx-hinotori-tz"
+      },
+      "note": "受信機のページがなく、値は公開資料に書かれていない"
+    },
+    {
+      "id": "rx-7bee",
+      "name": "7BEE",
+      "offered": "リスクシェアで提供",
+      "rfGHz": null,
+      "beams": 7,
+      "beamSeparationArcsec": null,
+      "polarizations": null,
+      "sideband": null,
+      "ifGHz": null,
+      "tsysTypicalK": null,
+      "hpbwArcsec": null,
+      "rotationRangeDeg": null,
+      "sources": {
+        "beams": "nro-45m-receivers の台帳の rx-7bee（名称「7ビーム3帯域受信機」）",
+        "offered": "https://www.nro.nao.ac.jp/projects/45m/datasheets/ 、nro-45m-receivers の台帳の rx-7bee"
+      },
+      "note": "7BEE のページは準備中で、値は公開資料に書かれていない"
+    }
+  ]
+}

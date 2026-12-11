@@ -28,8 +28,8 @@ export interface AtmosphereTable {
 /**
  * 仰角から大気の量（エアマス）を求める。平行平板の近似で 1 / sin(仰角)。
  *
- * 出典のページは sec(20°) と書くが、これは仰角 70° の天頂角 20° の sec で、
- * 1 / sin(70°) と同じ値である（docs/sources.md の「確かめること」）。
+ * 出典のページの sec(EL_max)、sec(20°) は天頂角の sec で、1 / sin(仰角) と同じ値である。
+ * いまのツールの Python のプログラムも、天頂角 z = 90° − 仰角 の 1 / cos(z) で計算している。
  */
 export function airmass(elevationDeg: number): number {
   if (!Number.isFinite(elevationDeg) || elevationDeg <= 0 || elevationDeg > 90) {
@@ -39,11 +39,16 @@ export function airmass(elevationDeg: number): number {
 }
 
 /**
- * 周波数の入る帯を返す。帯の両端を含み、境界の値（112 GHz など）は表の先の帯に入る。
+ * 周波数の入る帯を返す。帯は下端を含み上端を含まない。境界の値（112 GHz など）は後の帯に入る。
+ * どの帯の下端にも入らない上端の値（46 GHz、116 GHz）は、その帯に入る。
+ * いまのツールの Python のプログラムと同じ扱い（docs/sources.md）。
  * どの帯にも入らなければ undefined。
  */
 export function findBand(table: AtmosphereTable, frequencyGHz: number): AtmosphereBand | undefined {
-  return table.bands.find((b) => frequencyGHz >= b.minGHz && frequencyGHz <= b.maxGHz);
+  return (
+    table.bands.find((b) => frequencyGHz >= b.minGHz && frequencyGHz < b.maxGHz) ??
+    table.bands.find((b) => frequencyGHz === b.maxGHz)
+  );
 }
 
 /**

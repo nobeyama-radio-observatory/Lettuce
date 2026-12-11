@@ -52,7 +52,7 @@ npm ci --ignore-scripts   # 道具を入れる
 npm test                  # テスト
 npm run typecheck         # 型の確認
 npm run build             # dist/ に、配れる形（ページ、JavaScript、データ）を出す
-npm run preview           # ビルドして、http://localhost:8000/ で手元に開く
+npm run preview           # ビルドして、http://localhost:8000/ で手元に開く（この計算機の中からだけ見える）
 ```
 
 ## 進め方

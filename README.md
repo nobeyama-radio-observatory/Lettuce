@@ -35,10 +35,23 @@
 
 | 場所 | 中身 |
 |---|---|
+| [src/core/](src/core) | 計算の中核（TypeScript）とそのテスト |
 | [data/](data/README.md) | 受信機の性能と大気の表のデータのファイル（出典つき） |
+| [decisions/](decisions/README.md) | Lettuce の作りについての判断記録 |
 | [docs/sources.md](docs/sources.md) | 計算式の出典の一覧 |
 
-計算の中核と画面のコードの置き場所は、作り始めるときに決めます。
+画面のコードの置き場所は、第 1 段の画面を作るときに決めます。
+
+## 開発
+
+Node.js（24 以上）が要ります。開発に使う道具は TypeScript のコンパイラと Node.js の型の定義だけで、利用者に配るファイルには外部の部品を入れません（[decisions/0001](decisions/0001-計算の中核をTypeScriptで書き実行時の依存を持たない.md)）。
+
+```
+npm ci --ignore-scripts   # 道具を入れる
+npm test                  # テスト
+npm run typecheck         # 型の確認
+npm run build             # dist/ に JavaScript を出す
+```
 
 ## 進め方
 

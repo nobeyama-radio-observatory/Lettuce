@@ -2,7 +2,7 @@
 
 国立天文台 野辺山宇宙電波観測所の 45m 鏡の、観測の準備のツールです。観測提案のための積分時間の見積もりと仰角の図から、観測指示書の作成までを提供します。文脈基盤のハブ [nro-context](https://github.com/nobeyama-radio-observatory/nro-context) から、運用リポジトリ [nro-user-tools](https://github.com/nobeyama-radio-observatory/nro-user-tools) の台帳を通して参照されます。
 
-（準備中。まだ使えるツールはありません）
+（開発中。第 1 段の単独のページのうち、積分時間の見積もり（PSW、OTF）を作った。まだ公開していない）
 
 ## 何を作るか
 
@@ -36,11 +36,12 @@
 | 場所 | 中身 |
 |---|---|
 | [src/core/](src/core) | 計算の中核（TypeScript）とそのテスト |
+| [src/ui/](src/ui) | 画面の部分。フォームの読み取り（DOM を使わず、テストできる）と、ページごとのスクリプト |
+| [site/](site) | ページの HTML と CSS |
 | [data/](data/README.md) | 受信機の性能と大気の表のデータのファイル（出典つき） |
 | [decisions/](decisions/README.md) | Lettuce の作りについての判断記録 |
 | [docs/sources.md](docs/sources.md) | 計算式の出典の一覧 |
 
-画面のコードの置き場所は、第 1 段の画面を作るときに決めます。
 
 ## 開発
 
@@ -50,7 +51,8 @@ Node.js（24 以上）が要ります。開発に使う道具は TypeScript の�
 npm ci --ignore-scripts   # 道具を入れる
 npm test                  # テスト
 npm run typecheck         # 型の確認
-npm run build             # dist/ に JavaScript を出す
+npm run build             # dist/ に、配れる形（ページ、JavaScript、データ）を出す
+npm run preview           # ビルドして、http://localhost:8000/ で手元に開く
 ```
 
 ## 進め方

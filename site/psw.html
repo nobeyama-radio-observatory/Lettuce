@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>PSW time estimator — Lettuce (Nobeyama 45m)</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="ui/psw-page.js"></script>
+</head>
+<body>
+<nav><a href="index.html">Lettuce</a><a href="psw.html">PSW time estimator</a><a href="otf.html">OTF time estimator</a></nav>
+<header><h1>PSW time estimator</h1><p>Observing time for position-switching (PSW) observations. The result excludes pointing and tuning; multiply by about 1.3.</p></header>
+<main>
+<form id="psw-form" novalidate>
+<fieldset><legend>Receiver</legend>
+<div class="field"><span>Receiver</span><span class="choices"><label><input type="radio" name="mode" value="single" checked> Single beam</label><label><input type="radio" name="mode" value="twoBeam"> FOREST 2-beam (ON-ON)</label></span></div>
+<div class="field"><span>Polarization</span><span class="choices"><label><input type="radio" name="pol" value="1"> Single</label><label><input type="radio" name="pol" value="2" checked> Dual</label></span></div>
+<div class="field"><label for="tsys">Tsys (K)</label><input type="text" inputmode="decimal" id="tsys" name="tsys" value="200" autocomplete="off"><small>Typical value from the status report (winter, elevation 70°). It is corrected for the mean atmosphere of the season and the maximum elevation.</small></div>
+</fieldset>
+<fieldset><legend>Target and sensitivity</legend>
+<div class="field"><label for="freq">Frequency (GHz)</label><input type="text" inputmode="decimal" id="freq" name="freq" value="110" autocomplete="off"></div>
+<div class="field"><label for="maxel">Maximum elevation (deg)</label><input type="text" inputmode="decimal" id="maxel" name="maxel" value="60" autocomplete="off"><small>12-80°. Enter 80 if the source goes higher.</small></div>
+<div class="field"><label for="trms">Trms (K, Ta*, 1σ)</label><input type="text" inputmode="decimal" id="trms" name="trms" value="0.02" autocomplete="off"></div>
+<div class="field"><span>Resolution</span><span class="choices"><label><input type="radio" name="restype" value="frequency" checked> Frequency</label><label><input type="radio" name="restype" value="velocity"> Velocity</label></span></div>
+<div class="field"><label for="freqres">Frequency resolution (kHz)</label><input type="text" inputmode="decimal" id="freqres" name="freqres" value="1000" autocomplete="off"></div>
+<div class="field"><label for="velores">Velocity resolution (km/s)</label><input type="text" inputmode="decimal" id="velores" name="velores" value="" autocomplete="off"><small>Converted with the observing frequency as the rest frequency; inaccurate for high-z sources (≳10000 km/s).</small></div>
+</fieldset>
+<fieldset><legend>Scans</legend>
+<div class="field"><label for="points">Number of ON points</label><input type="text" inputmode="decimal" id="points" name="points" value="1" autocomplete="off"><small>More than 1 for mapping. 1 for the 2-beam mode.</small></div>
+<div class="field"><label for="integ">Integration time per scan (s)</label><input type="text" inputmode="decimal" id="integ" name="integ" value="20" autocomplete="off"><small>Typically 20 s or shorter.</small></div>
+<div class="field"><label for="nrat">Number of ONs per OFF</label><input type="text" inputmode="decimal" id="nrat" name="nrat" value="1" autocomplete="off"><small>Not used in the 2-beam mode.</small></div>
+</fieldset>
+<button type="submit">Calculate</button>
+</form>
+<section aria-live="polite"><div id="messages"></div><div id="results"></div></section>
+</main>
+<footer><p>Lettuce — preparation tools for the Nobeyama 45m telescope. All calculations run in your browser; nothing you enter is sent to a server. Formulae and their sources: <a href="https://github.com/nobeyama-radio-observatory/Lettuce/blob/main/docs/sources.md">docs/sources.md</a>.</p></footer>
+</body>
+</html>

@@ -13,6 +13,6 @@
 
 | ファイル | 中身 | いまの出典の所在 |
 |---|---|---|
-| 受信機の表 | 受信機ごとの周波数帯、ビーム数、偏波、典型的な Tsys、ビームの幅、能率 | 受信機の性能の公開資料（nro-45m-receivers の台帳の docs） |
+| 受信機の表（[receivers.json](receivers.json)、置いた。能率とビームの幅の多くは未記入） | 受信機ごとの周波数帯、ビーム数、偏波、典型的な Tsys、ビームの幅、能率 | 受信機の性能の公開資料（nro-45m-receivers の台帳の docs） |
 | 大気の表（[atmosphere.json](atmosphere.json)、置いた） | 周波数帯ごとの光学的厚み（冬の値と平均の値） | [Time Estimator](https://www.nro.nao.ac.jp/projects/45m/proposals/time-estimator/)（2020年の期の値。更新が要る） |
 | 観測の制約 | 観測できる仰角の範囲、スキャンの時間とダンプ時間の範囲など | Time Estimator、[観測計画の立案方法](https://www.nro.nao.ac.jp/projects/45m/proposals/how2plan/) |

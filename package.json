@@ -10,8 +10,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json",
-    "test": "node --test \"src/**/*.test.ts\""
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/build-site.mjs",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "preview": "npm run build && python3 -m http.server --directory dist 8000"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

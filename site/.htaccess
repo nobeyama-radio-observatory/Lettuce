@@ -1,0 +1,24 @@
+# Lettuce を配る Apache の設定。版と一緒に配る（docs/deploy.md）。
+# ページの meta 要素と同じ安全の設定を、応答の見出しでも出す。frame-ancestors は見出しでしか効かない。
+
+Options -Indexes
+DirectoryIndex index.html
+AddType application/json .json
+AddType text/javascript .js
+AddDefaultCharset utf-8
+
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "DENY"
+  # ファイルの名前に版を付けていないので、毎回サーバーに新しいかを確かめさせる
+  <FilesMatch "\.(html|js|json|css|txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+# 置く手順で使うファイルを外に見せない
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

@@ -29,6 +29,15 @@ test("指示書の天体の表（.nsource）を一覧の1行に直す", () => {
   assert.equal(parseSourceLines(nsourceToLine(text.replace("RADEC_J2000", "LB"), "x"))[0]!.system, "GAL");
 });
 
+test("nobs の書き方（空白区切りの 時 分 秒）の座標を読む", () => {
+  const text = "SRC_NAME=W51d\nCOORD_SYS_SRC=RADEC_J2000\nSRC_POS_X=19 23 39.9\nSRC_POS_Y=-14 31 8.0\n";
+  const line = nsourceToLine(text, "w51.nsource");
+  assert.equal(line, "W51d RADEC_J2000 19:23:39.9 -14:31:8.0");
+  const s = parseSourceLines(line)[0]!;
+  assert.ok(Math.abs(s.x - (19 + 23 / 60 + 39.9 / 3600)) < 1e-12);
+  assert.ok(Math.abs(s.y + (14 + 31 / 60 + 8 / 3600)) < 1e-12);
+});
+
 test("指示書の天体の表に足りないキーがあれば FormError", () => {
   assert.throws(() => nsourceToLine("SRC_NAME = a\nCOORD_SYS_SRC = LB\nSRC_POS_X = 1\n", "a.nsource"), /a\.nsource: SRC_POS_Y/);
   assert.throws(() => nsourceToLine("SRC_NAME = a\nCOORD_SYS_SRC = AZEL\nSRC_POS_X = 1\nSRC_POS_Y = 1\n", "a.nsource"), /not supported/);

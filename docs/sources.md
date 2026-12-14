@@ -161,8 +161,8 @@ src/core/psw.test.ts と otf.test.ts の期待値は、ソースの式を Python
 実装：src/ui/sources-input.ts の `nsourceToLine`
 
 - 1行に「キー = 値」。使うキーは SRC_NAME、COORD_SYS_SRC（RADEC_J2000、RADEC_B1950、LB）、SRC_POS_X、SRC_POS_Y（いまのツールが読むキーと同じ）
-- 値の書き方は、いまのツールのライブラリの読み方に合わせた：60進（05:35:14.5）か10進で、赤経は時、赤緯と銀経銀緯は度
-- 形式の仕様は nro45-interfaces の observation-script にまだない。nobs の出力の例で確かめていない
+- 値の書き方：nobs は空白で区切った「時（度） 分 秒」で書く（例：`SRC_POS_X=19 23 39.9`。2026-12-14 に nobs のソースで確かめた）。Lettuce は、これと、「:」区切りと、10進を読む。赤経は時、赤緯と銀経銀緯は度
+- 形式の仕様は nro45-interfaces の observation-script にまだない
 - いまのツールが読む古い形式（source10.*、*.source）は読まない
 
 ### テスト

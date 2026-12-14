@@ -1,0 +1,38 @@
+name: release
+
+# タグ（v1.2.3）を打つと、テストとビルドを通したうえで、配る形（dist/ の zip）とチェックサムを Release に置く。
+# サーバーへの書き込みはここでは行わない（decisions/0002）。担当が手元から scripts/deploy.sh で置く。
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: 版の番号を dist/version.txt に書き、zip とチェックサムを作る
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          printf '%s %s\n' "$TAG" "$GITHUB_SHA" > dist/version.txt
+          (cd dist && zip -qr "../lettuce-$TAG.zip" .)
+          sha256sum "lettuce-$TAG.zip" > "lettuce-$TAG.zip.sha256"
+      - name: Release に置く
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" "lettuce-$TAG.zip" "lettuce-$TAG.zip.sha256" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag

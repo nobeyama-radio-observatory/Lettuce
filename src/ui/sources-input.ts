@@ -53,6 +53,7 @@ export function parseSourceLines(text: string): Source[] {
 /**
  * 指示書の天体の表（.nsource、1行に「キー = 値」）を、天体の一覧の1行に直す。
  * 使うキーは SRC_NAME、COORD_SYS_SRC、SRC_POS_X、SRC_POS_Y（いまの便利ツールと同じ）。
+ * 座標は、nobs の書き方（空白区切りの「時（度） 分 秒」）と、「:」区切りと、10進のどれでもよい。
  */
 export function nsourceToLine(text: string, fileName: string): string {
   const items = new Map<string, string>();
@@ -69,7 +70,9 @@ export function nsourceToLine(text: string, fileName: string): string {
   const sys = get("COORD_SYS_SRC");
   if (!(sys.toUpperCase() in SYSTEMS)) throw new FormError(`${fileName}: COORD_SYS_SRC=${sys} is not supported.`);
   const name = get("SRC_NAME").replace(/\s+/g, "_");
-  return `${name} ${sys} ${get("SRC_POS_X")} ${get("SRC_POS_Y")}`;
+  // nobs は座標を空白で区切った「時（度） 分 秒」で書く（例：19 23 39.9）。一覧の1行では「:」区切りに直す
+  const pos = (key: string) => get(key).trim().split(/\s+/).join(":");
+  return `${name} ${sys} ${pos("SRC_POS_X")} ${pos("SRC_POS_Y")}`;
 }
 
 export interface ElpaFormInput {

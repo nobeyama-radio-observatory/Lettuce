@@ -37,7 +37,11 @@ export function fillFromUrl(form: HTMLFormElement): boolean {
     if (field instanceof RadioNodeList) {
       field.value = value;
       filled = true;
-    } else if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+    } else if (
+      field instanceof HTMLInputElement ||
+      field instanceof HTMLSelectElement ||
+      field instanceof HTMLTextAreaElement
+    ) {
       field.value = value;
       filled = true;
     }

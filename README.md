@@ -43,6 +43,8 @@
 | [data/](data/README.md) | 受信機の性能と大気の表のデータのファイル（出典つき） |
 | [decisions/](decisions/README.md) | Lettuce の作りについての判断記録 |
 | [docs/sources.md](docs/sources.md) | 計算式の出典の一覧 |
+| [docs/obsscript.md](docs/obsscript.md) | 観測指示書の作成の中核（第 2 段の試作）。何ができるか、nobs に合わせたこと、確かめること |
+| [test/fixtures/](test/fixtures/nobs-cases/README.md) | テストに使う nobs の入力と出力（nro45-interfaces から写したもの） |
 | [docs/deploy.md](docs/deploy.md) | 公開の手順（版を出す、置く、確かめる、元に戻す） |
 | [scripts/](scripts) | ビルド、置く、確かめるためのスクリプト |
 

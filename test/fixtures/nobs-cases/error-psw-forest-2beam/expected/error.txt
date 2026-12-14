@@ -1,0 +1,2 @@
+Error DEVICE_TABLE: Device table is for On-On obs. Change Device table.
+Error TC_MESSAGE: Generate and Send failed.

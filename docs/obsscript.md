@@ -1,0 +1,68 @@
+# 観測指示書の作成（第 2 段の中核の試作）
+
+nobs を作り直すための、指示書を作る中核の試作です。画面はまだありません。
+
+（2026-12-14 時点）
+
+## 何ができるか
+
+| ファイル | 中身 |
+|---|---|
+| [src/core/obstable.ts](../src/core/obstable.ts) | 観測テーブル（nobs の入力の表）を読む。行の文法、ファイルの組のまとめ方、選択の値の検査、型ごとの読み方、角度の3語、テーブルごとの必須の検査 |
+| [src/core/obsscript.ts](../src/core/obsscript.ts) | 指示書の `.start`、`.tune`、`.dat`、`.obpt` を作る |
+| [src/core/numfmt.ts](../src/core/numfmt.ts) | 数の書き方（有効数字7桁の周波数、小数の桁）。倍精度の値を正確な10進に直して丸める |
+
+- 入力の仕様：nro45-interfaces の [observation-table v1](https://github.com/nobeyama-radio-observatory/nro45-interfaces/blob/main/observation-table/v1.md)
+- 出力の仕様：nro45-interfaces の [observation-script v1](https://github.com/nobeyama-radio-observatory/nro45-interfaces/blob/main/observation-script/v1.md)
+- いまの範囲：線スペクトルの SP（1点の位置スイッチ）で、受信機が FOREST でないもの（T70、Z45、H40、H22。2台の SG まで）
+- まだ扱わないもの：O2、OTF、CP、RA、GM、連続波、FOREST、サブアレイと SpW の確かめ、太陽系の天体。読むと「not supported yet」の誤りで止める
+
+ファイルは「ファイル名 → 中身」で受け取り、DOM を使わないので、ブラウザでも Node.js のテストでも動きます。
+
+## テスト
+
+テストケースは [test/fixtures/nobs-cases/](../test/fixtures/nobs-cases/README.md) に写してあります（nro45-interfaces の observation-script/cases から）。
+
+| ケース | 結果 |
+|---|---|
+| `psw-h40` | 4つのファイルがバイト単位で一致する |
+| `error-psw-h2h4tz`、`error-otf-fcal-verbatim`、`error-psw-forest-2beam` | nobs の記録の最初の行（`Error <キー>: <文言>`）と同じ誤りで止まる |
+
+SP で FOREST でないケースは `psw-h40` しかありません。ほかの受信機は、psw-h40 の装置の表を書き換えて、受信機ごとに変わる行を確かめています。また、cp-z45、gm-t70-lb、ra-h22h40 の入力の走査の表を SP に替えて作り、走査の種類で変わる行のほかは、ヘッダ、受信機、分光計の行と `.dat` が nobs の出力と同じになることを手元で確かめました（テストには入れていない）。
+
+## nobs に合わせたこと
+
+仕様の「移植のときに扱いを決めるもの」のうち、出力をそろえるために、いまは nobs に合わせています。
+
+- 周波数を有効数字7桁に丸めて書く。0 の書き方が並びによって `0` と `0.0` で違う
+- 行の末尾の空白（`MAP_POS 0 `、`MULT_OFF 0.0 `、T70 の `INTERRUPT ANT `）
+- `.obpt` の先頭に余分な点が1つ入る
+- 較正 R で OFF 点の並びが1つ進む（OFF が2種類以上のときに順番がずれる）
+- 受信機を混ぜたときの優先の順が、分光計の計算（H40 → H22 → Z45 → T70）と、SG の追尾の行（T70 → H22 → Z45 → H40）とで違う
+- `.tune` で `#OPEN SAM45` としながら SAM45 への命令を残す
+- 入力の読み方：`KEY = v` を黙って無視する、2つ目の `=` から先を捨てる、1文字目の `#` だけがコメント、真偽は `True` と `ON` だけ、ビームの回転角は切り捨ててから照合する
+- 誤りの文言（綴りの誤り `cannnot` や、nobs の内部の名前を含む `check_pre.ItemCheck.: Value must be input ().` も、そのまま）
+
+## nobs と変えたこと
+
+- オフセットの角度の範囲の検査で、80〜99 度を通す（nobs は通さない）
+- 選択の値の誤りで、すぐに止める（nobs は残りのキーに値を当てないまま先に進み、別の誤りを出しうる）
+- nobs が内部の誤りで止まるところ（SYNFENUM が空、SYNFENUM にない系の受信機、使う Array に受信機がない、分解能が空）は、キーを付けた誤りで止める
+- 警告（IF の範囲など）は、まだ出さない
+
+## ブラウザでは分からない値
+
+呼ぶ側が与えます（`ScriptOptions`）。
+
+| 値 | nobs | Lettuce |
+|---|---|---|
+| `SEND MLPPS` の引数 | 受信機ごとの LO を切り替える、望遠鏡の側の計算機のプログラム。所在は公開しない | 受信機（H40、Z45）ごとに与える。既定は `'<LO_SWITCH>'` |
+| `OBSERVER`、`GROUP`、`OBS_USER` | nobs を動かした利用者のログイン名 | `user` で与える |
+| `# GENERATED_TIME_AND_DATE=` | 作った時刻 | `generatedAt` で与える |
+| `# NOBS_VERSION=` | nobs の版 | `version` で与える |
+
+**確かめること：**
+
+- `SEND MLPPS` の引数を、Lettuce の画面でどう与えるか（観測所が決まった値を配るか、観測者が書くか）
+- `OBSERVER`、`GROUP` に何を入れるか。ブラウザにはログイン名がない。COSMOS とマージがこの値をどう使うか
+- `# NOBS_VERSION=` に Lettuce の版を書いてよいか（`.obpt` を読む側が版を見ているか）

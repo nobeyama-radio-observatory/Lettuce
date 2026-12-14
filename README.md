@@ -2,7 +2,9 @@
 
 国立天文台 野辺山宇宙電波観測所の 45m 鏡の、観測の準備のツールです。観測提案のための積分時間の見積もりと仰角の図から、観測指示書の作成までを提供します。文脈基盤のハブ [nro-context](https://github.com/nobeyama-radio-observatory/nro-context) から、運用リポジトリ [nro-user-tools](https://github.com/nobeyama-radio-observatory/nro-user-tools) の台帳を通して参照されます。
 
-（開発中。第 1 段の単独のページ（積分時間の見積もり（PSW、OTF）、仰角と回転角の図）を作った。まだ公開していない。公開の住所は https://www.nro.nao.ac.jp/u/projects/45m/tools/Lettuce/ の予定）
+**公開の住所：https://www.nro.nao.ac.jp/u/projects/45m/tools/Lettuce/**
+
+（開発中。第 1 段の単独のページ（積分時間の見積もり（PSW、OTF）、仰角と回転角の図）を、2026-12-14 に版 v0.1.0 として公開した。いまの見積もりの CGI と便利ツールは、まだ止めていない）
 
 ## 何を作るか
 

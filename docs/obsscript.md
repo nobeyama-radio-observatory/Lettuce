@@ -61,8 +61,14 @@ SP で FOREST でないケースは `psw-h40` しかありません。ほかの�
 | `# GENERATED_TIME_AND_DATE=` | 作った時刻 | `generatedAt` で与える |
 | `# NOBS_VERSION=` | nobs の版 | `version` で与える |
 
-**確かめること：**
+**決まったこと**（所長、nro-user-tools の聞き取り 2026-12-14 問3）：
 
-- `SEND MLPPS` の引数を、Lettuce の画面でどう与えるか（観測所が決まった値を配るか、観測者が書くか）
-- `OBSERVER`、`GROUP` に何を入れるか。ブラウザにはログイン名がない。COSMOS とマージがこの値をどう使うか
-- `# NOBS_VERSION=` に Lettuce の版を書いてよいか（`.obpt` を読む側が版を見ているか）
+- **`SEND MLPPS` の引数：** 指示書を受け取る側で差し替える。Lettuce は置き換えの記号 `'<LO_SWITCH>'` を出すだけでよい。
+- **`OBSERVER`、`GROUP`、`OBS_USER`：** 3つが同じ値でよい。指示書は `OBS_USER` ごとに `GROUP` のフォルダの下に置かれ、COSMOS はそこから読み出す。マージは `OBS_USER` ごとに保管する。一人の利用者が複数の観測プロジェクト（`OBS_USER`）を持つことがあるので、届けるときに、認証したアカウント名、`OBS_USER`、`GROUP` のすべてを含める。届けるしくみは、観測提案の送信と同じ論点で考える（nro-45m-system-renewal-2027 の docs/file-intake.md）。
+- **`# NOBS_VERSION=`：** Lettuce の版を書いてよい。`#` の行はコメントで、COSMOS は読まない。
+
+**まだ確かめること：**
+
+- 観測者が `OBS_USER` と `GROUP` をどこで選ぶか（Lettuce の画面で選ぶか、届けるときに選ぶか）。届けるしくみの設計と合わせて決める
+- IF が `-H` のときの `.dat` の 2nd LO の式（nobs の2つの計算が食い違う。`.dat` のほうが誤りに見えるが保留。聞き取り 2026-12-14 問4）
+- nobs の癖を直してよいか（保留。同 問4）

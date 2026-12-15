@@ -5,7 +5,7 @@ import { ObsTableError, errorLine, readObsTables } from "./obstable.ts";
 import { loadNobsCase } from "./test-helpers.ts";
 
 /** テストケースを作ったときの値（cases の README） */
-const OPTIONS: ScriptOptions = { user: "nobs", generatedAt: "2000-01-01 00:00:00.000000", version: "2.230904_public" };
+const OPTIONS: ScriptOptions = { obsUser: "nobs", group: "nobs", generatedAt: "2000-01-01 00:00:00.000000", version: "2.230904_public" };
 
 test("psw-h40：4つのファイルが nobs の出力とバイト単位で一致する", () => {
   const c = loadNobsCase("psw-h40");
@@ -21,6 +21,16 @@ test("SEND MLPPS の引数は呼ぶ側が与える", () => {
   const s = generateScript(readObsTables(c.input, "psw1.nobserve"), { ...OPTIONS, loSwitch: { H40: "switch-h40" } });
   assert.match(s.start, /^SEND MLPPS 'switch-h40'$/m);
   assert.doesNotMatch(s.start, /LO_SWITCH/);
+});
+
+test("OBSERVER は常に OBS_USER と同じ値、GROUP は別に与える（聞き取り 2026-12-15）", () => {
+  const c = loadNobsCase("psw-h40");
+  const s = generateScript(readObsTables(c.input, "psw1.nobserve"), { ...OPTIONS, obsUser: "proj-a", group: "grp-b" });
+  assert.match(s.start, /^% OBSERVER=proj-a$/m);
+  assert.match(s.start, /^% GROUP=grp-b$/m);
+  assert.match(s.start, /^SET SAM45 OBS_USER 'proj-a'$/m);
+  assert.match(s.start, /^SET SAM45 GROUP 'grp-b'$/m);
+  assert.match(s.start, /^SET MRG GROUP 'grp-b'$/m);
 });
 
 test("error-psw-forest-2beam：2ビームの装置の表を SP に使うと止まる（nobs の文言と同じ）", () => {

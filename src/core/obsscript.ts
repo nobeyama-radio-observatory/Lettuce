@@ -12,8 +12,10 @@ import { ObsTableError, checkLineTables, type AngleForm, type ObsTable } from ".
 
 /** ブラウザの中では分からず、呼ぶ側が与える値 */
 export interface ScriptOptions {
-  /** OBSERVER、GROUP、OBS_USER に入る名前（nobs は動かした利用者のログイン名を入れる） */
-  user: string;
+  /** OBS_USER（観測プロジェクト）。観測者が画面で選ぶ。OBSERVER にも同じ値を入れる（聞き取り 2026-12-15） */
+  obsUser: string;
+  /** GROUP。観測者が画面で選ぶ（nobs は3つとも動かした利用者のログイン名を入れる） */
+  group: string;
   /** # GENERATED_TIME_AND_DATE= の値 */
   generatedAt: string;
   /** # NOBS_VERSION= の値 */
@@ -357,7 +359,8 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   const ifattCmd = list(fill(16, (a) => t.int(`ATT${pad2(a)}`)));
 
   // ---- 共通の値 ----
-  const user = opt.user;
+  const obsUser = opt.obsUser;
+  const group = opt.group;
   const project = t.text("PROJECT");
   const obsName = t.obsName;
   const srcName = t.text("SRC_NAME");
@@ -378,8 +381,8 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     "##################################",
     "# obstable for the 45m Telescope #",
     "##################################",
-    `% OBSERVER=${user}`,
-    `% GROUP=${user}`,
+    `% OBSERVER=${obsUser}`,
+    `% GROUP=${group}`,
     `% PROJECT=${project}`,
     `% OBS_NAME=${obsName}`,
     `% CHAPTER=${obsName}`,
@@ -471,7 +474,7 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     `SET ANT POINTING '${pointing}'`,
     "SET ANT OTF_MODE 'OFF'",
     ...box("Set MRG Parameters"),
-    `SET MRG GROUP '${user}'`,
+    `SET MRG GROUP '${group}'`,
     `SET MRG PROJECT '${project}'`,
     "SET MRG BK_TYPE 'SAMZ'",
     "SET MRG SP_MODE 'OFF'",
@@ -519,9 +522,9 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     "SET SAM45 OBS_MODE 'NORMAL'",
     `SET SAM45 CALB_INT ${calibInterval}`,
     `SET SAM45 SEQ_PTN '${pattern}'`,
-    `SET SAM45 OBS_USER '${user}'`,
+    `SET SAM45 OBS_USER '${obsUser}'`,
     `SET SAM45 OBS_FILE '${obsName}'`,
-    `SET SAM45 GROUP '${user}'`,
+    `SET SAM45 GROUP '${group}'`,
     `SET SAM45 PROJECT '${project}'`,
     `SET SAM45 VELO ${velo}`,
     `SET SAM45 VDEF '${vdef}'`,

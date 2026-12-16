@@ -14,8 +14,8 @@ nobs を作り直すための、指示書を作る中核の試作です。画面
 
 - 入力の仕様：nro45-interfaces の [observation-table v1](https://github.com/nobeyama-radio-observatory/nro45-interfaces/blob/main/observation-table/v1.md)
 - 出力の仕様：nro45-interfaces の [observation-script v1](https://github.com/nobeyama-radio-observatory/nro45-interfaces/blob/main/observation-script/v1.md)
-- いまの範囲：線スペクトルの SP（1点の位置スイッチ）。受信機は T70、Z45、H40、H22（2台の SG まで）と、FOREST の1ビームと4ビーム
-- まだ扱わないもの：O2、OTF、CP、RA、GM、連続波、FOREST の SpW、FOREST とほかの受信機を混ぜること、サブアレイの確かめ、太陽系の天体。読むと「not supported yet」の誤りで止める
+- いまの範囲：線スペクトルの SP（1点の位置スイッチ）と OTF。受信機は T70、Z45、H40、H22（2台の SG まで）と、FOREST の1ビームと4ビーム
+- まだ扱わないもの：O2、CP、RA、GM、連続波、FOREST の SpW、FOREST とほかの受信機を混ぜること、サブアレイの確かめ、太陽系の天体。読むと「not supported yet」の誤りで止める
 
 ファイルは「ファイル名 → 中身」で受け取り、DOM を使わないので、ブラウザでも Node.js のテストでも動きます。
 
@@ -27,6 +27,7 @@ nobs を作り直すための、指示書を作る中核の試作です。画面
 |---|---|
 | `psw-h40` | 4つのファイルがバイト単位で一致する |
 | `psw-forest-1beam`、`psw-forest-sfjo` | FOREST の1ビームと4ビーム。4つのファイルがバイト単位で一致する |
+| `otf-t70`、`otf-forest-osjo`、`otf-forest-fcal` | OTF の T70 と FOREST。4つのファイルがバイト単位で一致する |
 | `error-psw-h2h4tz`、`error-otf-fcal-verbatim`、`error-psw-forest-2beam` | nobs の記録の最初の行（`Error <キー>: <文言>`）と同じ誤りで止まる |
 
 SP で FOREST でないケースは `psw-h40` しかありません。ほかの受信機は、psw-h40 の装置の表を書き換えて、受信機ごとに変わる行を確かめています。また、cp-z45、gm-t70-lb、ra-h22h40 の入力の走査の表を SP に替えて作り、走査の種類で変わる行のほかは、ヘッダ、受信機、分光計の行と `.dat` が nobs の出力と同じになることを手元で確かめました（テストには入れていない）。
@@ -36,6 +37,14 @@ FOREST は、テストケースの入力を書き換えて、次の3つの条件
 - 4ビームで、OFF が2種類（`1*2*`）、較正の間隔が 2
 - 1ビームで、IF が `USB-H`、ビームの回転角が 90°、`SYNFENUM` に別の値を書いたもの
 - `N_BEAM` を書かないもの（nobs は4ビームとして扱う。observation-table v1 の「移植のときに扱いを決めるもの」の 22 で仮説としていたことを、動かして確かめた）
+
+OTF も同じように、次の3つの条件で4つのファイルがバイト単位で一致することを確かめ、要点をテストに入れました。テストケースはどれも方向 X、位置角 0、ブロック1つ、くり返し1回なので、そこから外れる条件を選びました。
+
+- T70：方向 Y、位置角 30°、行 3〜10、OFF が2種類、較正の間隔 2、くり返し 2 回
+- FOREST：ブロックが2つ（間隔 30″）、位置角 −12.5°、行 2〜7、`PATTERN` が `1***`
+- FOREST：くり返し 2 回、OFF が2種類、方向 Y、ビームの回転角 90°
+
+誤りの文言も、ON と OFF の座標系が違うときと、`ROW_BEGIN_OTF` が行の数より大きいときの2つで、nobs と同じであることを確かめました。
 
 ## nobs に合わせたこと
 
@@ -54,6 +63,16 @@ FOREST は、テストケースの入力を書き換えて、次の3つの条件
   - 行の末尾の空白（`GROUP GRPTRK … `、`EXECUTE MULT_MMC CMD(LDM1) `、`SET RXR MULT_OFF … `）
   - 4ビームでない FOREST では、書いた `SYNFENUM` を使わず、IF の並びから作り直す
   - `.dat` のスイッチの名前は、受信機ではなく Array の番号で決まる
+- OTF：
+  - 位置を進める順。nobs はひな形の中で「次の点へ進めて返す」と「いまの点を返す」を呼んだ順に位置を進めるので、同じ順に呼ぶ。OFF は、走査から OFF へ移る行で進み、OFF の積分では進まない
+  - コメントの数（`# total scan`、`# ON scan`、`# scan ID`）の数え方。くり返しの区切り（`# repeat`）で数と位置が初めに戻る（ON のいまの点は戻らない）
+  - 走査する行の数は `ROW_END − ROW_BEGIN + 1` で、ブロックが複数でもブロックの数をかけない
+  - `CALIB_INTERVAL` は行の数ではなく `PATTERN` の区切りの数で数える
+  - ヘッダの `LMAIN` は、`SCAN_LENGTH_OTF` の3語を「度×10000 + 分×100 + 秒」とした数（`0 4 0` は `400.0`）
+  - 位置角の書き方が場所で違う（ヘッダと `MAP_POS` は小数6桁、0 は `0.0`。`.obpt` と `MULT_OFF` は Python の `str(float)`）
+  - FOREST でも、間に挟む OFF（較正の前の OFF）は FOREST でない形で、RXR の行がない
+  - FOREST の `Group Tracks` の見出しの箱が1文字広く、`GROUP GRPTRK` は `ANT RXR RXT` の順
+  - コメントの行の末尾の空白（FOREST でない `RSKY ` と `OFF[n] `、間に挟む OFF の `OFF[n] `）
 - 入力の読み方：`KEY = v` を黙って無視する、2つ目の `=` から先を捨てる、1文字目の `#` だけがコメント、真偽は `True` と `ON` だけ、ビームの回転角は切り捨ててから照合する
 - 誤りの文言（綴りの誤り `cannnot` や、nobs の内部の名前を含む `check_pre.ItemCheck.: Value must be input ().` も、そのまま）
 

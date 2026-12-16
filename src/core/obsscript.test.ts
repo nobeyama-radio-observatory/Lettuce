@@ -192,21 +192,25 @@ test("OTF（T70）：Y 方向、位置角 30°、行の一部、OFF が2種類�
   assert.equal(obpt[6], "001   -206.6025404  -157.8460969");
 });
 
-test("OTF（FOREST）：ブロックが2つ、位置角 −12.5°、行 2〜7", () => {
+test("OTF（FOREST）：位置角 −12.5°、行 2〜7", () => {
   const s = forestWith("otf-forest-osjo", {
     "otf_osjo.nscan": {
-      N_BLOCK_OTF: "2", BLOCK_BEGIN_OTF: "1", BLOCK_END_OTF: "2", BLOCK_SPACING_OTF: "30", POS_ANGLE_OTF: "-12.5",
-      SEQ_PATTERN_OTF: "1***", CALIB_INTERVAL_OTF: "3", ROW_BEGIN_OTF: "2", ROW_END_OTF: "7",
+      POS_ANGLE_OTF: "-12.5", SEQ_PATTERN_OTF: "1***", CALIB_INTERVAL_OTF: "3", ROW_BEGIN_OTF: "2", ROW_END_OTF: "7",
     },
   });
-  // 走査する行の数は ROW_END − ROW_BEGIN + 1 で、ブロックの数を数えない（nobs のまま）
   assert.match(s.start, /^# total scan = 1 out of 10\n# ON scan =  1 out of 6$/m);
-  const acc = s.start.split("\n").filter((l) => l.includes("TYPE(ACC)"));
-  assert.equal(acc[8], "EXECUTE RXR OFFSET((0.099246,0.001517),(0.051788,-0.009005)) TYPE(ACC) SPAN(00:0:5)");
-  assert.equal(acc[9], "EXECUTE ANT OFFSET((0.099246,0.001517),(0.051788,-0.009005)) TYPE(ACC) SPAN(00:0:5)");
-  const obpt = s.obpt.trimEnd().split("\n");
-  assert.equal(obpt.length, 25);
-  assert.equal(obpt[6], "001   372.8709069  -64.8327601");
+  assert.match(s.start, /^% POS_ANGLE=-12\.500000$/m);
+  assert.equal(s.obpt.trimEnd().split("\n").length, 25);
+});
+
+test("OTF：ブロックは 1 に固定（nobs と違う。聞き取り 2026-12-16 問4）", () => {
+  // nobs は ブロック2つでも作るが、後ろのブロックの行を使わない（cases の otf-forest-blocks）
+  for (const [k, v] of [["N_BLOCK_OTF", "2"], ["BLOCK_END_OTF", "2"], ["BLOCK_BEGIN_OTF", "0"]] as const) {
+    assert.throws(
+      () => forestWith("otf-forest-osjo", { "otf_osjo.nscan": { [k]: v } }),
+      (e) => e instanceof ObsTableError && e.key === k,
+    );
+  }
 });
 
 test("OTF（FOREST）：くり返しと OFF が2種類。間に挟む OFF は FOREST でない形", () => {

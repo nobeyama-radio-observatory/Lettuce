@@ -4,8 +4,8 @@
  * 出力の形式は nro45-interfaces の observation-script v1、入力は observation-table v1。nobs 2.230904_public の
  * 出力とバイト単位でそろえることを目標にし、テストケース（test/fixtures/nobs-cases）と突き合わせる。
  *
- * いまの範囲：線スペクトルの SP（1点の位置スイッチ）で、受信機が FOREST でないもの（T70、Z45、H40、H22）。
- * サブアレイと SpW、太陽系の天体は、まだ扱わない。詳しくは docs/obsscript.md。
+ * いまの範囲：線スペクトルの SP（1点の位置スイッチ）。受信機は T70、Z45、H40、H22 と、FOREST（1ビームと4ビーム）。
+ * サブアレイと SpW、FOREST とほかの受信機を混ぜること、太陽系の天体は、まだ扱わない。詳しくは docs/obsscript.md。
  */
 import { formatFixed, formatFreq, roundHalfAway, roundHalfEven } from "./numfmt.ts";
 import { ObsTableError, checkLineTables, type AngleForm, type ObsTable } from "./obstable.ts";
@@ -85,9 +85,11 @@ const coord = (x: number, y: number) => `(${formatFixed(x, 6)},${formatFixed(y, 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const list = (items: (string | number)[]) => `(${items.join(",")})`;
 /** 周波数の並び。0 と値のない要素は zero(i)（i は 1 から） */
-function freqList(values: (number | undefined)[], zero: (i: number) => string = () => "0"): string {
-  return list(values.map((v, i) => (v === undefined || v === 0 ? zero(i + 1) : formatFreq(v))));
+function freqList(values: (number | undefined)[], fq: (v: number) => string, zero: (i: number) => string = () => "0"): string {
+  return list(values.map((v, i) => (v === undefined || v === 0 ? zero(i + 1) : fq(v))));
 }
+/** FOREST を含む指示書は、周波数を小数1桁の固定小数点で書く（observation-script v1 の「値の書き方」） */
+const freqFormatter = (forest: boolean) => (v: number) => (v === 0 ? formatFreq(0) : forest ? formatFixed(v, 1) : formatFreq(v));
 const fill = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i + 1));
 /** Python の str(float) の形（整数なら .0 を付ける） */
 const pyFloatStr = (x: number) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
@@ -113,9 +115,11 @@ interface ArrayCalc {
   /** 窓の FFT ch（始め、中心、終わり） */
   spw: [number, number, number];
   chanAvg: number;
+  /** 2nd LO [Hz]（1 kHz に丸めたもの）。FOREST の .dat に書く */
+  lodc: number;
 }
 
-const UNUSED_ARRAY: ArrayCalc = { used: false, sb: "", band: undefined, rf: [0, 0, 0], ch: [0, 0], spw: [0, 0, 0], chanAvg: 0 };
+const UNUSED_ARRAY: ArrayCalc = { used: false, sb: "", band: undefined, rf: [0, 0, 0], ch: [0, 0], spw: [0, 0, 0], chanAvg: 0, lodc: 0 };
 
 /**
  * 1つの Array の窓と周波数（observation-script v1 の「nobs の計算」）。
@@ -159,6 +163,7 @@ function calcArray(ifName: string, lo1: number, rest: number, chanAvg: number): 
     ch: usb ? [N_CHANNEL, 1] : [1, N_CHANNEL],
     spw: [start, center, end],
     chanAvg,
+    lodc,
   };
 }
 
@@ -246,7 +251,12 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     if (t.text(`BEAM_ANGLE_${scanType}`) !== "0") throw new ObsTableError("TC_MESSAGE", "Beam Rotation Angle must be '0'.");
   }
   if (scanType !== "SP") throw new ObsTableError("SCAN_TYPE", `SCAN_TYPE=${scanType} is not supported yet.`);
-  if (forest) throw new ObsTableError("TC_MESSAGE", "FOREST is not supported yet.");
+  if (forest && groups.size > 1) throw new ObsTableError("TC_MESSAGE", "FOREST with other receivers is not supported yet.");
+  if (forest && t.bool("SPWIN")) throw new ObsTableError("SPWIN", "SpW of FOREST is not supported yet.");
+  // FOREST のビームの数。書かなければ 0 で、nobs は4ビームとして扱う（observation-table v1 の 22。手元で nobs を動かして確かめた）。
+  // ただし SYNFENUM の書き直しは「4 でない」ときに行うので、0 でも書き直す
+  const nBeam = t.int("N_BEAM");
+  const fq = freqFormatter(forest);
 
   // ---- 位置 ----
   const src: [number, number] = [t.angle("SRC_POS_X", srcSys.startsWith("RADEC") ? "hour" : "deg360"), t.angle("SRC_POS_Y", "deg90")];
@@ -270,7 +280,13 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   if (lsbUsb && new Set(fill(8, (i) => t.freqHz(`IFFREQ${pad2(i)}`)).filter((f) => f !== 0)).size > 1) {
     throw new ObsTableError("TC_MESSAGE", "IF frequencies are different.\nYou need to set the same IF frequency when you use USB and LSB.");
   }
-  const synFe = t.text("SYNFENUM").split(",").map((s) => Number(s.trim()));
+  let synFe = t.text("SYNFENUM").split(",").map((s) => Number(s.trim()));
+  if (forest && nBeam !== 4) {
+    // nobs は、4ビームでない FOREST では SYNFENUM を書き直す。IF が LSB-L、USB-L、LSB-H、USB-H の順で最初に
+    // 見つかった FE の番号 k について (k, k+1)（H と V が隣にある前提）。書いた値は使わない
+    const k = ["LSB-L", "USB-L", "LSB-H", "USB-H"].map((x) => ifs.indexOf(x)).find((i) => i >= 0);
+    if (k !== undefined) synFe = [k + 1, k + 2];
+  }
   if (synFe.length < 1 || synFe.length > 2 || synFe.some((n) => !Number.isInteger(n) || n < 1 || n > 8 || fe[n - 1] === "")) {
     throw new ObsTableError("SYNFENUM", `Value=${t.text("SYNFENUM")} is invalid. Give one or two FE numbers (e.g. 1 or 1,3).`);
   }
@@ -292,10 +308,13 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   // 受信機ごとの違い
   const samGroup = pick(groups, ["H40", "H22", "Z45", "T70", "FOREST"]);
   const postGroup = pick(groups, ["T70", "H22", "Z45", "H40", "FOREST"]);
-  const pointing = samGroup === "T70" ? fe[0]! : samGroup;
-  const initMmc = samGroup === "T70" ? "AON" : "AOF";
-  const interruptSynthe = samGroup === "T70" ? "" : "SYNTHE";
-  const syntheOnLine = postGroup !== "T70";
+  const pointing = samGroup === "T70" ? fe[0]! : samGroup === "FOREST" ? "TMULT" : samGroup;
+  const initMmc = samGroup === "T70" || samGroup === "FOREST" ? "AON" : "AOF";
+  const interruptSynthe = samGroup === "T70" || samGroup === "FOREST" ? "" : "SYNTHE";
+  const syntheOnLine = postGroup !== "T70" && postGroup !== "FOREST";
+  // FOREST の多ビーム（観測の装置 MULT_MMC と、ビームの回転 RXR）
+  const multNum = !forest ? fill(32, () => 0) : nBeam === 1 ? [...[1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0], ...fill(16, () => 0)] : fill(32, (i) => [1, 1, 2, 2, 3, 3, 4, 4][(i - 1) % 8]!);
+  const multMode = forest && nBeam !== 1 ? "ON" : "OFF";
   const loSwitch = groups.has("H40") ? "H40" : groups.has("Z45") ? "Z45" : undefined;
 
   // ---- 分光計 ----
@@ -335,10 +354,10 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   const w2 = win(sub2);
 
   const sam = {
-    restFreq: freqList([...arrays.map((x) => x.rf[1]), ...fill(16, () => undefined)], (i) => (i <= 16 ? "0.0" : "0")),
-    f0: freqList([...arrays.map((x) => x.rf[1]), ...fill(16, () => undefined)]),
-    obsFreq: freqList([...arrayFe.map((n) => (n === undefined ? undefined : t.freqHz(`TRFREQ${pad2(n)}`))), ...fill(16, () => undefined)]),
-    freqIf1: freqList([...arrayFe.map((n) => (n === undefined ? undefined : signedIf[n - 1])), ...fill(16, () => undefined)]),
+    restFreq: freqList([...arrays.map((x) => x.rf[1]), ...fill(16, () => undefined)], fq, (i) => (i <= 16 ? "0.0" : "0")),
+    f0: freqList([...arrays.map((x) => x.rf[1]), ...fill(16, () => undefined)], fq),
+    obsFreq: freqList([...arrayFe.map((n) => (n === undefined ? undefined : t.freqHz(`TRFREQ${pad2(n)}`))), ...fill(16, () => undefined)], fq),
+    freqIf1: freqList([...arrayFe.map((n) => (n === undefined ? undefined : signedIf[n - 1])), ...fill(16, () => undefined)], fq),
     rxName: [...arrayFe.map((n) => (n === undefined || fe[n - 1] === "" ? "" : RECEIVERS[fe[n - 1]!]!.alias1)), ...fill(16, () => "")].join(","),
     sidbd: [...arrays.map((x) => x.sb), ...fill(16, () => "")].join(","),
     refNum: list([
@@ -350,10 +369,10 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
       }),
       ...fill(16, () => 0),
     ]),
-    band: freqList([...arrays.map((x) => x.band), ...fill(16, () => undefined)]),
+    band: freqList([...arrays.map((x) => x.band), ...fill(16, () => undefined)], fq),
     array: list(use.map((u) => (u ? 1 : 0))),
     ifatt: list([...fill(16, (a) => (use[a - 1] ? t.int(`ATT${pad2(a)}`) : 0)), ...fill(16, () => 0)]),
-    fqdatFq: freqList([...arrays.flatMap((x) => [x.rf[0], x.rf[2]]), ...fill(32, () => undefined)]),
+    fqdatFq: freqList([...arrays.flatMap((x) => [x.rf[0], x.rf[2]]), ...fill(32, () => undefined)], fq),
     fqdatCh: list([...arrays.flatMap((x) => x.ch), ...fill(32, () => 0)]),
   };
   const ifattCmd = list(fill(16, (a) => t.int(`ATT${pad2(a)}`)));
@@ -396,11 +415,11 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     `% VREF=${vref}`,
     "% OBS_MODE=NORMAL",
     "% SCAN_TYPE=CENTER",
-    ...fill(24, (n) => `% OBS_FREQ${n}=${formatFreq(synthBySyn.get(n)?.freq ?? 0)}`),
-    ...fill(24, (n) => `% FREQ_IF${n}=${formatFreq(synthBySyn.get(n)?.ifFreq ?? 0)}`),
+    ...fill(24, (n) => `% OBS_FREQ${n}=${fq(synthBySyn.get(n)?.freq ?? 0)}`),
+    ...fill(24, (n) => `% FREQ_IF${n}=${fq(synthBySyn.get(n)?.ifFreq ?? 0)}`),
     ...fill(24, (n) => `% FE${n}=${synthBySyn.get(n)?.rx.alias1 ?? ""}`),
-    "% MMC_CMD1=MCL",
-    "% MMC_CMD2=MOP",
+    `% MMC_CMD1=${forest ? "LDM1" : "MCL"}`,
+    `% MMC_CMD2=${forest ? "SKYM1" : "MOP"}`,
     "% MMC_CMD3=",
     "% MMC_CMD4=",
     `% ON_NTOTAL=${[...pattern].filter((c) => c === "*").length}`,
@@ -420,7 +439,7 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     `% PATTERN=${pattern}`,
     `% CALIB_INTERVAL=${calibInterval}`,
     "% OBS_TYPE=SAM45_LINE",
-    ...arrays.map((x, i) => `% SAM45_FREQ${i + 1}=${formatFreq(x.rf[1])}`),
+    ...arrays.map((x, i) => `% SAM45_FREQ${i + 1}=${fq(x.rf[1])}`),
     ...fill(16, (n) => `% SAM45_FREQ${n + 16}=0`),
     `# NOBS_VERSION=${opt.version}`,
     `# GENERATED_TIME_AND_DATE=${opt.generatedAt}`,
@@ -448,7 +467,8 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     : [];
   const groupBlocks = [
     ...box("Group Tracks"),
-    `GROUP GRPTRK ANT RXT SAM45 ${synthNames}`,
+    // FOREST は RXR が入り、行の末尾に空白が残る（nobs のまま）
+    forest ? `GROUP GRPTRK ANT RXT RXR SAM45 ${synthNames} ` : `GROUP GRPTRK ANT RXT SAM45 ${synthNames}`,
     ...box("GROUP SYNTHE CONTROLLER"),
     `GROUP SYNTHE ${synthNames}`,
   ];
@@ -461,6 +481,8 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     tune ? "#OPEN SAM45" : "OPEN SAM45",
     "OPEN MRG",
     "OPEN MMC",
+    // 1ビームでは OPEN RXR をコメントにするが、RXR への命令は残る（nobs のまま。v1 の「FOREST の違い」）
+    ...(forest ? ["OPEN MULT_MMC", `${nBeam === 1 ? "#" : ""}OPEN RXR`] : []),
   ];
   const trackBlock = [
     ...box("Set Tracking Parameters"),
@@ -491,8 +513,8 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     `SET ${s.name} VREF '${vref}'`,
     `SET ${s.name} INTERVAL 600`,
     `SET ${s.name} DOPPLER_TRK 'ON'`,
-    `SET ${s.name} OBS_FREQ ${formatFreq(s.freq)}`,
-    `SET ${s.name} FREQ_IF1 ${formatFreq(s.ifFreq ?? 0)}`,
+    `SET ${s.name} OBS_FREQ ${fq(s.freq)}`,
+    `SET ${s.name} FREQ_IF1 ${fq(s.ifFreq ?? 0)}`,
     `SET ${s.name} FREQ_SW 'OFF'`,
     `SET ${s.name} FREQ_INTVAL 0.0`,
     `SET ${s.name} RX_NAME '${s.rx.alias2}'`,
@@ -507,15 +529,26 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     `SET RXT VELO ${velo}`,
     `SET RXT VDEF '${vdef}'`,
     `SET RXT VREF '${vref}'`,
-    `SET RXT OBS_FREQ ${freqList(rxt8((s) => s.freq, undefined), () => "0.0")}`,
-    `SET RXT FREQ_IF1 ${freqList(rxt8((s) => s.ifFreq, undefined), () => "0.0")}`,
+    `SET RXT OBS_FREQ ${freqList(rxt8((s) => s.freq, undefined), fq, () => "0.0")}`,
+    `SET RXT FREQ_IF1 ${freqList(rxt8((s) => s.ifFreq, undefined), fq, () => "0.0")}`,
     `SET RXT RX_NAME '${rxt8((s) => s.rx.alias2, "").join(",")}'`,
     `SET RXT RX_NUM ${synths.length}`,
     `SET RXT USE_FLG ${tune ? "(1,1,0)" : "(0,0,0)"}`,
     "EXECUTE RXT",
-    ...box("Set IF Parameters"),
-    "SET IFATT DESTINATION 'SAM45'",
   ];
+  const ifBlock = [...box("Set IF Parameters"), "SET IFATT DESTINATION 'SAM45'"];
+  const multOff = pyFloatStr(Number(beamAngle) + posAngle);
+  const rxrBlock = forest
+    ? [
+        ...box("Set RXR Parameters"),
+        "SET RXR INTERVAL 1",
+        "SET RXR SCAN_MODE 'RASTER'",
+        "SET RXR OBS_MODE 'LINE'",
+        "SET RXR RX_NAME 'TMULT'",
+        `SET RXR MULT_OFF ${multOff} `,
+        `SET RXR SCAN_COOD_OFF '${refSystem}'`,
+      ]
+    : [];
   const samBlock = [
     ...box("SAM Parameters"),
     `SET SAM45 INTEG_TIME ${tOn}`,
@@ -535,9 +568,9 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     "SET SAM45 SW_MODE 'POS'",
     "SET SAM45 FREQ_SW 0",
     `SET SAM45 FREQ_INTVAL ${list(fill(32, () => 0))}`,
-    "SET SAM45 MULT_MODE 'OFF'",
-    `SET SAM45 MULT_OFF ${pyFloatStr(Number(beamAngle) + posAngle)} `,
-    `SET SAM45 MULT_NUM ${list(fill(32, () => 0))}`,
+    `SET SAM45 MULT_MODE '${multMode}'`,
+    `SET SAM45 MULT_OFF ${multOff} `,
+    `SET SAM45 MULT_NUM ${list(multNum)}`,
     `SET SAM45 SIDBD_TYP '${sam.sidbd}'`,
     `SET SAM45 REF_NUM ${sam.refNum}`,
     `SET SAM45 REST_FREQ ${sam.restFreq}`,
@@ -614,17 +647,59 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   };
 
   const synthOn = syntheOnLine ? [`EXECUTE SYNTHE OFFSET${coord(...onFirst)} TYPE(ON)`] : [];
-  const point = (title: string, type: "ON" | "OFF", p: [number, number]) => [
-    ...box(title),
-    `SET SAM45 INTEG_TIME ${tOn}`,
-    ...synthOn,
-    `EXECUTE ANT OFFSET${coord(...p)} TYPE(${type})`,
-    "WAIT_READY ANT",
-    `EXECUTE SAM45 TYPE(${type})`,
-    "WAIT SAM45",
-    `INTERRUPT ANT ${interruptSynthe}`,
-  ];
-  const calib = () => [
+  const point = (title: string, type: "ON" | "OFF", p: [number, number]) =>
+    forest
+      ? [
+          ...box(title),
+          `SET SAM45 INTEG_TIME ${tOn}`,
+          `EXECUTE RXR OFFSET${coord(...p)} TYPE(${type})`,
+          `EXECUTE ANT OFFSET${coord(...p)} TYPE(${type})`,
+          "WAIT_READY ANT",
+          `EXECUTE SAM45 TYPE(${type})`,
+          "WAIT SAM45",
+          // ON と OFF で INTERRUPT の書き方が違う（nobs のまま）
+          ...(type === "ON" ? ["INTERRUPT ANT", "INTERRUPT RXR"] : ["INTERRUPT ANT RXR"]),
+        ]
+      : [
+          ...box(title),
+          `SET SAM45 INTEG_TIME ${tOn}`,
+          ...synthOn,
+          `EXECUTE ANT OFFSET${coord(...p)} TYPE(${type})`,
+          "WAIT_READY ANT",
+          `EXECUTE SAM45 TYPE(${type})`,
+          "WAIT SAM45",
+          `INTERRUPT ANT ${interruptSynthe}`,
+        ];
+  // FOREST の較正は MULT_MMC を使い、R でも OFF を進めない（nobs のまま）
+  const forestCalib = () => {
+    const off = coord(...currentOff());
+    return [
+      ...box("CALIB (R)"),
+      `SET SAM45 INTEG_TIME ${calibTinteg}`,
+      "EXECUTE MULT_MMC CMD(LDM1) ",
+      `EXECUTE IFATT CMD${ifattCmd}`,
+      `EXECUTE RXR OFFSET${off} TYPE(R)`,
+      `EXECUTE ANT OFFSET${off} TYPE(R)`,
+      "WAIT_READY ANT",
+      "WAIT IFATT",
+      "WAIT MULT_MMC",
+      "EXECUTE SAM45 TYPE(R)",
+      "WAIT SAM45",
+      "INTERRUPT ANT RXR",
+      `EXECUTE IFATT CMD${list(fill(16, () => 0))}`,
+      ...box("CALIB (SKY)"),
+      "EXECUTE MULT_MMC CMD(SKYM1)",
+      `EXECUTE RXR OFFSET${off} TYPE(SKY)`,
+      `EXECUTE ANT OFFSET${off} TYPE(SKY)`,
+      "WAIT_READY ANT",
+      "WAIT MULT_MMC",
+      "WAIT IFATT",
+      "EXECUTE SAM45 TYPE(SKY)",
+      "WAIT SAM45",
+      "INTERRUPT ANT RXR",
+    ];
+  };
+  const calib = () => (forest ? forestCalib() : [
     ...box("CALIB (R)"),
     `SET SAM45 INTEG_TIME ${calibTinteg}`,
     "EXECUTE MMC CMD(MCL)",
@@ -646,16 +721,19 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     "EXECUTE SAM45 TYPE(SKY)",
     "WAIT SAM45",
     "INTERRUPT ANT",
-  ];
+  ]);
   const zeroOff = coord(...offSeq[0]!);
   const body: string[] = [
     ...box("Initialize MMC Parameters"),
     `EXECUTE MMC CMD(${initMmc})`,
     "EXECUTE MMC CMD(OPN)",
+    ...(forest ? ["EXECUTE MULT_MMC CMD(SKYM1)"] : []),
     "EXECUTE MMC CMD(SKY)",
     "EXECUTE MMC CMD(MOP)",
     "WAIT MMC",
+    ...(forest ? ["WAIT MULT_MMC", "EXECUTE RXR ACTION(CREATE)"] : []),
     ...box("Moving the antenna to the target"),
+    ...(forest ? ["EXECUTE ANT ACTION(CREATE)", `EXECUTE RXR OFFSET${zeroOff} TYPE(ZERO)`, "WAIT_READY RXR"] : []),
     "EXECUTE SYNTHE ACTION(CREATE)",
     "EXECUTE SYNTHE OFFSET(0.000000,0.000000) TYPE(ZERO)",
     `EXECUTE ANT OFFSET${zeroOff} TYPE(ZERO)`,
@@ -670,11 +748,11 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     "EXECUTE RXT ACTION(LEVEL2ND)",
     "WAIT RXT",
     ...box("Zero Point"),
-    "WAIT MMC",
+    forest ? "WAIT MULT_MMC" : "WAIT MMC",
     "SET SAM45 INTEG_TIME 1",
     "EXECUTE SAM45 TYPE(ZERO)",
     "WAIT SAM45",
-    "INTERRUPT ANT SYNTHE",
+    forest ? "INTERRUPT ANT SYNTHE RXR" : "INTERRUPT ANT SYNTHE",
     "EXECUTE MRG",
   ];
   for (const s of seq) {
@@ -686,13 +764,15 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   const tuneMove = [
     ...box("Moving the antenna to the target"),
     "EXECUTE ANT ACTION(CREATE)",
+    // .tune の RXR を待つ行は、nobs でコメントになっている
+    ...(forest ? [`EXECUTE RXR OFFSET${zeroOff} TYPE(ZERO)`, "#WAIT_READY RXR"] : []),
     "EXECUTE SYNTHE ACTION(CREATE)",
     "EXECUTE SYNTHE OFFSET(0.000000,0.000000) TYPE(ZERO)",
     `EXECUTE ANT OFFSET${zeroOff} TYPE(ZERO)`,
     "WAIT_READY ANT",
     "WAIT RXT",
   ];
-  const devices = ["ANT", "RXT", "IFATT", "SYNTHE", "SAM45", "MRG", "MMC"];
+  const devices = ["ANT", "RXT", "IFATT", "SYNTHE", "SAM45", "MRG", "MMC", ...(forest ? ["MULT_MMC", "RXR"] : [])];
   const end = [
     ...box("END"),
     "EXECUTE SAM45 ACTION(CLOSE)",
@@ -709,7 +789,9 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     ...openBlock(tune),
     ...trackBlock,
     ...synthBlocks,
-    ...rxtBlock(tune),
+    // FOREST の RXR のブロックは、.start では RXT の前、.tune では後
+    ...(tune ? [...rxtBlock(tune), ...rxrBlock] : [...rxrBlock, ...rxtBlock(tune)]),
+    ...ifBlock,
     ...samBlock,
   ];
   const start = file([...common(false), ...body, ...end]);
@@ -723,6 +805,13 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
       if (name === "" || !use[n - 1]) return `${pad2(n)},${"#".padEnd(6)},,`;
       const ifName = ifs[f! - 1]!;
       const sb = ifName.split("-")[0]!;
+      if (forest) {
+        // スイッチは TM<ビーム><偏波><側帯>。ビームと偏波は Array の番号で決まる。2nd LO は 1 kHz に丸めた値
+        const k = (n - 1) % 8;
+        const beam = nBeam === 1 ? 1 : nBeam === 2 ? (k < 4 ? 1 : 3) : Math.floor(k / 2) + 1;
+        const side = ({ "USB-H": "U2", "USB-L": "U1", "LSB-H": "L2", "LSB-L": "L1" } as Record<string, string>)[ifName] ?? "";
+        return `${pad2(n)},${`TM${beam}${k % 2 === 0 ? "H" : "V"}${side}`.padEnd(6)},${sb},${formatFixed(arrays[n - 1]!.lodc / 1e6, 3)}`;
+      }
       const ifFreq = signedIf[f! - 1] ?? 0;
       const rest = t.freqHz(`RSFREQ${pad2(n)}`);
       const tr = t.freqHz(`TRFREQ${pad2(f!)}`);
@@ -737,10 +826,9 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
   );
 
   // ---- .obpt ----
-  const nBeam = t.int("N_BEAM") || 1;
   const obpt = file([
     `# NOBS_VERSION=${opt.version}`,
-    `# SCANTYPE=SP ${forest ? 1 : 0} ${beamAngle} ${pyFloatStr(posAngle)} ${nBeam}`,
+    `# SCANTYPE=SP ${forest ? 1 : 0} ${beamAngle} ${pyFloatStr(posAngle)} ${nBeam || 1}`,
     `# SOURCE_POSITION_X=${t.text("SRC_POS_X")}`,
     `# SOURCE_POSITION_Y=${t.text("SRC_POS_Y")}`,
     `# SOURCE_COORDINATE_DEFINITION=${srcSys.startsWith("RADEC") ? "RADEC" : srcSys}`,

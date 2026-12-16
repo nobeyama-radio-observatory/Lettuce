@@ -1,0 +1,8 @@
+OBS_TYPE=Line
+OBS_NAME=sfjo
+PROJECT=proj5
+SOURCE_TABLE=uupeg
+REFERENCE_TABLE=ra10
+SCAN_TABLE=sp_forest
+DEVICE_TABLE=fn_hvhv_llll_a
+OBS_NOTE=

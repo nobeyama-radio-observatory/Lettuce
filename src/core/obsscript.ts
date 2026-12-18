@@ -374,6 +374,10 @@ export function generateScript(t: ObsTable, opt: ScriptOptions): ObsScript {
     const nRow = t.int("N_ROW_OTF");
     if (rowBegin > nRow) throw new ObsTableError("ROW_BEGIN_OTF", "must be #ROW_BEGIN <= #SCAN_ROWS");
     if (rowEnd > nRow) throw new ObsTableError("ROW_END_OTF", "must be #ROW_END <= #SCAN_ROWS");
+    // ブロックは 1 に固定する（nobs と違う。observation-script v1 の癖 27、聞き取り 2026-12-16 問4）
+    for (const k of ["N_BLOCK_OTF", "BLOCK_BEGIN_OTF", "BLOCK_END_OTF"]) {
+      if (t.int(k) !== 1) throw new ObsTableError(k, "must be 1 (the number of blocks is fixed to 1)");
+    }
     if (t.int("BLOCK_BEGIN_OTF") === t.int("BLOCK_END_OTF") && rowBegin >= rowEnd) {
       throw new ObsTableError("ROW_END_OTF", "must be #ROW_BEGIN < #ROW_END");
     }

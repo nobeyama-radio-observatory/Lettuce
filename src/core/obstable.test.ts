@@ -38,6 +38,10 @@ test("角度の3語", () => {
   assert.equal(parseDms("-0 30 0", "offset"), -0.5);
   assert.equal(parseDms("11 9 13.3 extra", "deg90"), 11 + 9 / 60 + 13.3 / 3600);
   assert.equal(parseDms("120 0 0", "offset"), 120);
+  // nobs と同じく 80〜99 を通さない（聞き取り 2026-12-16 問16）
+  assert.equal(parseDms("79 0 0", "offset"), 79);
+  assert.equal(parseDms("180 0 0", "offset"), 180);
+  for (const d of ["80", "-99", "181"]) assert.throws(() => parseDms(`${d} 0 0`, "offset"), RangeError);
   assert.throws(() => parseDms("21:31:04", "hour"), RangeError);
   assert.throws(() => parseDms("24 0 0", "hour"), RangeError);
   assert.throws(() => parseDms("-1 0 0", "hour"), RangeError);
